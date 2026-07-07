@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CVI | Climate Vulnerability Index</title>
+    <meta name="description" content="India Coastal Climate Vulnerability Index — Real-time risk assessment using Haskell pattern-matching engine and geospatial data.">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        /* ===== CSS CUSTOM PROPERTIES ===== */
+        :root {
+            --bg:         #0f1117;
+            --bg2:        #131929;
+            --bg3:        #1c2333;
+            --panel:      #161b27;
+            --border:     rgba(59,130,246,0.15);
+            --border2:    rgba(59,130,246,0.25);
+            --text:       #e2e8f0;
+            --text2:      #94a3b8;
+            --text3:      #64748b;
+            --lime:       #3b82f6;
+            --amber:      #f59e0b;
+            --orange:     #f97316;
+            --red:        #ef4444;
+            --teal:       #38bdf8;
+            --scan-line:  rgba(59,130,246,0.03);
+        }
+
+        /* ===== RESET ===== */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        /* ===== BODY ===== */
+        body {
+            font-family: 'IBM Plex Sans', sans-serif;
+            background-color: var(--bg);
+            background-image:
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 3px,
+                    rgba(59,130,246,0.015) 3px,
+                    rgba(59,130,246,0.015) 4px
+                ),
+                radial-gradient(circle at 10% 20%, rgba(59,130,246,0.05) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(56,189,248,0.03) 0%, transparent 40%);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* ===== SCROLLING BACKGROUND TICKER ===== */
+        .bg-ticker-wrap {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+        }
+
+        .bg-ticker-track {
+            display: flex;
+            width: max-content;
+            animation: ticker-scroll 40s linear infinite;
+            gap: 0;
+        }
+
+        .bg-ticker-track span {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: rgba(59,130,246,0.045);
+            white-space: nowrap;
+            padding: 0 48px;
+            position: relative;
+        }
+
+        .bg-ticker-track span::after {
+            content: '//';
+            margin-left: 48px;
+            color: rgba(59,130,246,0.03);
+        }
+
+        @keyframes ticker-scroll {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        .bg-ticker-wrap::before,
+        .bg-ticker-wrap::after {
+            content: 'COASTAL VULNERABILITY INDEX  //  SEA LEVEL RISE  //  HASKELL ENGINE  //  STORM SURGE  //  IPCC AR6  //  GEOSPATIAL MAPPING  //  INCOIS  //  SRTM DEM  //  CYCLONE RISK  //  CVI SYS v2.0  //  INDIA COASTAL DISTRICTS  //  CLIMATE THREAT DETECTION  //  COASTAL VULNERABILITY INDEX  //  SEA LEVEL RISE  //  HASKELL ENGINE  //  STORM SURGE  //  IPCC AR6  //  GEOSPATIAL MAPPING  //';
+            display: block;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: rgba(59,130,246,0.04);
+            white-space: nowrap;
+            width: max-content;
+            animation: ticker-scroll 55s linear infinite;
+        }
+
+        .bg-ticker-wrap::after {
+            color: rgba(56,189,248,0.03);
+            animation: ticker-scroll-reverse 48s linear infinite;
+            font-size: 0.7rem;
+            letter-spacing: 0.28em;
+        }
+
+        @keyframes ticker-scroll-reverse {
+            0%   { transform: translateX(-50%); }
+            100% { transform: translateX(0); }
+        }
+
+        /* ===== TOPBAR (replaces old topnav) ===== */
+        .topbar {
+          width: 100%;
+          background: linear-gradient(90deg, #0d1f3c 0%, #0a1628 50%, #0d1f3c 100%);
+          border-bottom: 1px solid rgba(56,189,248,0.15);
+          padding: 0 28px;
+          height: 60px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          top: 0;
+          z-index: 100;
+          position: sticky;
+          overflow: hidden;
+        }
+        .topbar-glow-line {
+          position: absolute;
+          top: 0; left: 0; right: 0;
+          height: 1px;
+          background: linear-gradient(90deg, transparent 0%, #38bdf8 25%, #818cf8 50%, #38bdf8 75%, transparent 100%);
+        }
+        .topbar-bottom-line {
+          position: absolute;
+          bottom: 0; left: 0; right: 0;
+          height: 1px;
+          background: linear-gradient(90deg, transparent, rgba(56,189,248,0.3), transparent);
+        }
+        .topbar-left { display: flex; align-items: center; gap: 16px; }
+        .topbar-logo-block { display: flex; flex-direction: column; line-height: 1.2; }
+        .topbar-logo { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600; color: #38bdf8; letter-spacing: 0.15em; }
+        .logo-slash { color: #818cf8; }
+        .topbar-logo-sub { font-family: 'IBM Plex Mono', monospace; font-size: 8px; color: rgba(148,163,184,0.5); letter-spacing: 0.2em; }
+        .topbar-vdivider { width: 1px; height: 32px; background: linear-gradient(to bottom, transparent, rgba(56,189,248,0.4), transparent); }
+        .topbar-vdivider-sm { width: 1px; height: 20px; background: rgba(56,189,248,0.2); }
+        .topbar-system-info { display: flex; flex-direction: column; gap: 2px; }
+        .topbar-system-title { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; color: #e2e8f0; letter-spacing: 0.06em; }
+        .topbar-system-sub { font-family: 'IBM Plex Mono', monospace; font-size: 8px; color: rgba(148,163,184,0.5); letter-spacing: 0.1em; }
+        .topbar-center { display: flex; align-items: center; gap: 10px; }
+        .topbar-status-pill { display: flex; align-items: center; gap: 5px; background: rgba(74,222,128,0.06); border: 1px solid rgba(74,222,128,0.2); padding: 4px 10px; border-radius: 4px; }
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; animation: statusPulse 2s infinite; }
+        .status-dot.status-blue { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+        .status-text { font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 600; color: #4ade80; letter-spacing: 0.12em; }
+        .topbar-right { display: flex; align-items: center; gap: 16px; }
+        .topbar-rank-block, .topbar-score-block { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+        .rank-label, .score-label { font-family: 'IBM Plex Mono', monospace; font-size: 7px; color: rgba(148,163,184,0.5); letter-spacing: 0.15em; }
+        .rank-value { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600; color: #f59e0b; line-height: 1; }
+        .rank-total { font-size: 10px; color: rgba(245,158,11,0.5); }
+        .score-value { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600; color: #38bdf8; line-height: 1; }
+        .topbar-clock-block { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+        .clock-time { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500; color: #e2e8f0; letter-spacing: 0.06em; }
+        .clock-sub { font-family: 'IBM Plex Mono', monospace; font-size: 7px; color: rgba(148,163,184,0.4); letter-spacing: 0.1em; }
+        @keyframes statusPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        .infobar { background: #0d1525; border-bottom: 1px solid rgba(56,189,248,0.08); padding: 5px 28px; display: flex; align-items: center; justify-content: space-between; }
+        .infobar-left, .infobar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .infobar-label { font-family: 'IBM Plex Mono', monospace; font-size: 8px; color: rgba(148,163,184,0.4); letter-spacing: 0.15em; text-transform: uppercase; }
+        .infobar-chip { font-family: 'IBM Plex Mono', monospace; font-size: 8px; color: #38bdf8; background: rgba(56,189,248,0.06); border: 1px solid rgba(56,189,248,0.15); padding: 2px 8px; border-radius: 3px; letter-spacing: 0.08em; }
+        .infobar-val { font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; }
+        .infobar-val.vuln  { color: #f97316; }
+        .infobar-val.ready { color: #4ade80; }
+        .infobar-val.gap   { color: #f59e0b; }
+        .infobar-sep { color: rgba(148,163,184,0.3); font-size: 10px; }
+
+        /* ===== MAIN DASHBOARD ===== */
+        .dashboard {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 40px 32px 60px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== HEADER ===== */
+        .header-section {
+            border-left: 3px solid #3b82f6;
+            padding-left: 20px;
+            margin-bottom: 40px;
+        }
+        .header-eyebrow {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.7rem;
+            color: #60a5fa;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            margin-bottom: 8px;
+        }
+        .header-title {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: var(--text);
+            line-height: 1.1;
+            margin-bottom: 8px;
+        }
+        .header-subtitle {
+            font-size: 0.95rem;
+            color: var(--text2);
+            font-weight: 300;
+        }
+
+        /* ===== SEARCH ===== */
+        .search-section {
+            margin-bottom: 36px;
+        }
+        .search-row {
+            display: flex;
+            max-width: 680px;
+            border: 1px solid rgba(59,130,246,0.3);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 24px rgba(59,130,246,0.08);
+            transition: box-shadow 0.3s ease;
+        }
+        .search-row:focus-within {
+            box-shadow: 0 4px 32px rgba(59,130,246,0.22);
+        }
+        #locationInput {
+            flex: 1;
+            padding: 14px 18px;
+            font-size: 0.95rem;
+            font-family: 'IBM Plex Sans', sans-serif;
+            color: var(--text);
+            background: #161b27;
+            border: none;
+            outline: none;
+            border-radius: 14px 0 0 14px;
+        }
+        #locationInput::placeholder { color: #4b5a72; }
+        #locationInput.valid-input   { box-shadow: inset 0 0 0 2px #3b82f6; }
+        #locationInput.invalid-input { box-shadow: inset 0 0 0 2px #ef4444; }
+
+        #searchBtn {
+            padding: 14px 24px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            background: #3b82f6;
+            color: #ffffff;
+            border: none;
+            border-radius: 0 14px 14px 0;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.2s, box-shadow 0.2s;
+        }
+        #searchBtn:hover {
+            background: #60a5fa;
+            box-shadow: 0 0 20px rgba(59,130,246,0.4);
+        }
+        #searchBtn:active { background: #2563eb; }
+
+        /* Suggestion chips */
+        .suggestion-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .chip {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.72rem;
+            color: #60a5fa;
+            background: rgba(59,130,246,0.08);
+            border: 1px solid rgba(59,130,246,0.25);
+            padding: 5px 14px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            border-radius: 20px;
+            transition: all 0.2s ease;
+        }
+        .chip:hover {
+            background: rgba(59,130,246,0.18);
+            border-color: #3b82f6;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(59,130,246,0.2);
+        }
+
+        /* ===== ERROR BOX ===== */
+        .error-msg {
+            border-left: 3px solid #ef4444;
+            background: rgba(239,68,68,0.1);
+            color: #fca5a5;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+            display: none;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            border-radius: 10px;
+        }
+
+        /* ===== LOADER ===== */
+        .loader {
+            display: none;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            color: #60a5fa;
+            margin-bottom: 20px;
+            letter-spacing: 0.08em;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        /* ===== RESULTS ===== */
+        .results-dashboard {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ===== METRIC CARDS ===== */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            background: transparent;
+            margin-bottom: 12px;
+        }
+        .metric-card {
+            background: #161b27;
+            padding: 20px 20px 14px;
+            position: relative;
+            border: 1px solid rgba(59,130,246,0.12);
+            border-radius: 14px;
+            transition: all 0.25s ease;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+        }
+        .metric-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 30px rgba(59,130,246,0.15);
+            border-color: rgba(59,130,246,0.35);
+        }
+        .metric-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 3px;
+            border-radius: 0 0 14px 14px;
+        }
+        .metric-card.mc-lime::after   { background: linear-gradient(90deg,#3b82f6,#60a5fa); }
+        .metric-card.mc-teal::after   { background: linear-gradient(90deg,#38bdf8,#7dd3fc); }
+        .metric-card.mc-amber::after  { background: linear-gradient(90deg,#f59e0b,#fbbf24); }
+        .metric-card.mc-orange::after { background: linear-gradient(90deg,#f97316,#fb923c); }
+
+        .metric-title {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.68rem;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 10px;
+        }
+        .metric-value {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 1.7rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+        .metric-sub {
+            font-size: 0.78rem;
+            color: var(--text2);
+            margin-bottom: 10px;
+        }
+        .metric-bar-wrap {
+            height: 2px;
+            background: rgba(59,130,246,0.1);
+            margin-bottom: 8px;
+            overflow: hidden;
+            border-radius: 4px;
+        }
+        .metric-bar-fill {
+            height: 100%;
+            transition: width 0.6s ease;
+            border-radius: 4px;
+        }
+        .metric-source {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.62rem;
+            color: var(--text3);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        /* ===== SCORE SECTION ===== */
+        .score-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            background: transparent;
+            margin-bottom: 12px;
+        }
+        .score-left {
+            background: #161b27;
+            padding: 28px 28px 24px;
+            border: 1px solid rgba(59,130,246,0.12);
+            border-left: 4px solid #22c55e;
+            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            transition: all 0.25s ease;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+        }
+        .score-left:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(59,130,246,0.15);
+        }
+        .score-left[data-risk="Moderate"] { border-left-color: #f59e0b; }
+        .score-left[data-risk="High"]     { border-left-color: #f97316; }
+        .score-left[data-risk="Very High"]{ border-left-color: #ef4444; }
+
+        .score-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+        .score-number {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 5rem;
+            font-weight: 600;
+            line-height: 1;
+            color: var(--text);
+            text-shadow: 0 0 40px rgba(59,130,246,0.35);
+        }
+        .risk-badge {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.82rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            padding: 6px 14px;
+            display: inline-block;
+            width: fit-content;
+            border-radius: 6px;
+        }
+        .risk-badge.rb-Low      { background: rgba(34,197,94,0.15);  color: #4ade80; border: 1px solid #22c55e; }
+        .risk-badge.rb-Moderate { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid #f59e0b; }
+        .risk-badge.rb-High     { background: rgba(249,115,22,0.15); color: #fb923c; border: 1px solid #f97316; }
+        .risk-badge.rb-VeryHigh { background: rgba(239,68,68,0.15);  color: #f87171; border: 1px solid #ef4444; }
+
+        .score-right {
+            background: #161b27;
+            padding: 28px 28px 24px;
+            border: 1px solid rgba(59,130,246,0.12);
+            border-radius: 14px;
+            transition: all 0.25s ease;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+        }
+        .score-right:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(59,130,246,0.15);
+        }
+        .score-detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            background: transparent;
+            margin-bottom: 16px;
+        }
+        .score-detail-cell {
+            background: #1c2333;
+            padding: 14px 16px;
+            border-radius: 10px;
+            border: 1px solid rgba(59,130,246,0.1);
+        }
+        .sdl { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--text2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+        .sdv { font-family: 'IBM Plex Mono', monospace; font-size: 1.2rem; font-weight: 600; color: var(--text); }
+        .sdv-penalty { color: #f87171; }
+        .risk-classification {
+            font-size: 0.82rem;
+            color: var(--text2);
+            line-height: 1.6;
+            padding-top: 8px;
+            border-top: 1px solid rgba(59,130,246,0.15);
+        }
+
+        /* ===== ND-GAIN SECTION ===== */
+        .ndgain-section { margin-bottom: 1px; animation: fadeIn 0.4s ease; }
+        .ndgain-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 10px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+        .ndgain-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.15em; color: var(--text2); }
+        .ndgain-source { font-family: 'IBM Plex Mono', monospace; font-size: 0.62rem; color: var(--text3); letter-spacing: 0.06em; max-width: 420px; text-align: right; }
+        .ndgain-computation-panel { background: rgba(56,189,248,0.04); border: 1px solid rgba(56,189,248,0.2); border-left: 3px solid #38bdf8; padding: 20px 24px; margin-bottom: 1px; }
+        .ncp-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: #38bdf8; letter-spacing: 0.18em; margin-bottom: 16px; }
+        .ncp-formula { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+        .ncp-step { display: flex; flex-direction: column; gap: 4px; background: var(--panel); border: 1px solid var(--border); padding: 12px 16px; min-width: 160px; }
+        .ncp-step-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; color: var(--text3); letter-spacing: 0.15em; }
+        .ncp-step-val { font-family: 'IBM Plex Mono', monospace; font-size: 1.6rem; font-weight: 600; line-height: 1; }
+        .ncp-step-val.base    { color: #94a3b8; }
+        .ncp-step-val.penalty { color: #f59e0b; }
+        .ncp-step-val.final   { color: #f97316; }
+        .ncp-step-sub { font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; color: var(--text3); line-height: 1.5; }
+        .ncp-op { font-family: 'IBM Plex Mono', monospace; font-size: 1.8rem; color: var(--text3); font-weight: 300; }
+        .ncp-rule-box { background: #0a0f1a; border: 1px solid rgba(129,140,248,0.2); padding: 12px 16px; }
+        .ncp-rule-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; color: #818cf8; letter-spacing: 0.15em; margin-bottom: 8px; }
+        .ncp-rule-code { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: #a5f3fc; line-height: 1.7; white-space: pre; }
+        .ndgain-cards { display: grid; grid-template-columns: repeat(4,1fr); gap: 1px; background: var(--border); margin-bottom: 1px; }
+        .ndgain-card { background: var(--panel); padding: 18px 20px; }
+        .ndc-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--text3); letter-spacing: 0.15em; margin-bottom: 6px; }
+        .ndc-value { font-family: 'IBM Plex Mono', monospace; font-size: 1.8rem; font-weight: 600; line-height: 1; margin-bottom: 4px; }
+        .ndc-sub { font-size: 0.75rem; color: var(--text2); margin-bottom: 8px; }
+        .ndc-bar { height: 3px; background: var(--border2); margin-bottom: 8px; overflow: hidden; }
+        .ndc-fill { height: 100%; transition: width 1.2s ease; }
+        .ndc-source { font-family: 'IBM Plex Mono', monospace; font-size: 0.62rem; color: var(--text3); letter-spacing: 0.08em; }
+        .ndgain-gap-panel { background: var(--panel); border: 1px solid var(--border); padding: 22px 24px; }
+        .gap-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--text3); letter-spacing: 0.18em; margin-bottom: 14px; }
+        .gap-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+        .gap-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--text3); letter-spacing: 0.1em; min-width: 100px; }
+        .gap-track { flex: 1; height: 6px; background: var(--border2); overflow: hidden; }
+        .gap-fill { height: 100%; transition: width 1.2s ease; }
+        .vuln-fill  { background: #f97316; }
+        .ready-fill { background: #4ade80; }
+        .gap-val { font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; font-weight: 600; min-width: 50px; text-align: right; }
+        .gap-interpretation { font-size: 0.82rem; color: var(--text2); line-height: 1.6; padding: 12px 14px; background: rgba(245,158,11,0.06); border-left: 3px solid #f59e0b; margin: 14px 0; }
+        .gap-trend-title { font-family: 'IBM Plex Mono', monospace; font-size: 0.62rem; color: var(--text3); letter-spacing: 0.15em; margin-bottom: 10px; }
+        .gap-trend-bars { display: flex; align-items: flex-end; gap: 6px; height: 80px; margin-bottom: 4px; }
+        .trend-item { display: flex; flex-direction: column; align-items: center; flex: 1; height: 100%; justify-content: flex-end; gap: 4px; }
+        .trend-year { font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; color: var(--text3); }
+        .trend-bar-wrap { width: 100%; height: 60px; display: flex; align-items: flex-end; background: rgba(255,255,255,0.03); }
+        .trend-bar { width: 100%; transition: height 1s ease; }
+        .trend-val { font-family: 'IBM Plex Mono', monospace; font-size: 0.58rem; color: var(--text3); }
+        .trend-caption { font-family: 'IBM Plex Mono', monospace; font-size: 0.62rem; color: var(--text3); letter-spacing: 0.06em; }
+        .region-compare { display: flex; flex-direction: column; gap: 6px; }
+        .rc-item { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+        .rc-item:last-child { border-bottom: none; }
+        .rc-highlight { background: rgba(56,189,248,0.04); padding: 5px 8px; border-left: 2px solid #38bdf8; }
+        .rc-country { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: var(--text2); min-width: 90px; }
+        .rc-bar-wrap { flex: 1; height: 5px; background: var(--border2); overflow: hidden; }
+        .rc-bar { height: 100%; transition: width 1s ease; }
+        .rc-score { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; font-weight: 600; color: var(--text); min-width: 35px; text-align: right; }
+        .rc-rank { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--text3); min-width: 30px; }
+        @media (max-width: 700px) { .ndgain-cards { grid-template-columns: 1fr 1fr; } .ncp-formula { flex-direction: column; } }
+
+        /* ===== GRADIENT BAR ===== */
+        .gradient-bar-section {
+            background: #161b27;
+            border: 1px solid rgba(59,130,246,0.15);
+            border-top: none;
+            padding: 20px 24px;
+            margin-bottom: 12px;
+            border-radius: 0 0 14px 14px;
+        }
+        .gradient-bar-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.65rem;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 10px;
+        }
+        .gradient-bar-track {
+            position: relative;
+            height: 8px;
+            background: linear-gradient(to right, #3b82f6, #f59e0b, #f97316, #ef4444);
+            margin-bottom: 8px;
+            border-radius: 6px;
+        }
+        .gradient-bar-marker {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 14px;
+            height: 14px;
+            background: #e2e8f0;
+            border: 2px solid #0f1117;
+            border-radius: 50%;
+            transition: left 0.8s cubic-bezier(0.4,0,0.2,1);
+            box-shadow: 0 0 10px rgba(59,130,246,0.6);
+        }
+        .gradient-bar-ticks {
+            display: flex;
+            justify-content: space-between;
+        }
+        .gradient-bar-ticks span {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.6rem;
+            color: var(--text3);
+            text-transform: uppercase;
+        }
+
+        /* ===== ANALYSIS GRID ===== */
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            background: transparent;
+            margin-bottom: 12px;
+        }
+
+        /* ===== RADAR CHART ===== */
+        .radar-panel {
+            background: #161b27;
+            padding: 24px;
+            border: 1px solid rgba(59,130,246,0.12);
+            border-radius: 14px;
+            transition: all 0.25s ease;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+        }
+        .radar-panel:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(59,130,246,0.15);
+            border-color: rgba(59,130,246,0.3);
+        }
+        .panel-heading {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.68rem;
+            color: #60a5fa;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 18px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(59,130,246,0.15);
+        }
+        .radar-chart-wrap {
+            position: relative;
+            max-width: 340px;
+            margin: 0 auto;
+        }
+
+        /* ===== RISK ASSESSMENT PANEL ===== */
+        .risk-panel {
+            background: #161b27;
+            padding: 24px;
+            overflow-y: auto;
+            border: 1px solid rgba(59,130,246,0.12);
+            border-radius: 14px;
+            transition: all 0.25s ease;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+        }
+        .risk-panel:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(59,130,246,0.15);
+            border-color: rgba(59,130,246,0.3);
+        }
+        
+        .metric-card.mc-geo::after {
+            background: linear-gradient(90deg, #8b5cf6, #a78bfa);
+        }
+        .geo-badge {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-top: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .geo-sandy  { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid #f59e0b; }
+        .geo-rocky  { background: rgba(107,114,128,0.15); color: #9ca3af; border: 1px solid #6b7280; }
+        .geo-mangrove { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid #22c55e; }
+        .geo-mudflat { background: rgba(249,115,22,0.15); color: #fb923c; border: 1px solid #f97316; }
+        .geo-delta  { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid #ef4444; }
+        .shoreline-positive { color: #4ade80; }
+        .shoreline-negative { color: #f87171; }
+
+        .risk-section-title {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.62rem;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin: 16px 0 8px;
+        }
+        .risk-section-title:first-child { margin-top: 0; }
+        .risk-assessment-text {
+            font-size: 0.88rem;
+            color: var(--text);
+            line-height: 1.6;
+        }
+        .action-badge {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            display: inline-block;
+            margin: 4px 0 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            border-radius: 6px;
+        }
+        .action-badge.ab-lime   { background: rgba(34,197,94,0.12);  color: #4ade80; border: 1px solid #22c55e; }
+        .action-badge.ab-amber  { background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px solid #f59e0b; }
+        .action-badge.ab-orange { background: rgba(249,115,22,0.12); color: #fb923c; border: 1px solid #f97316; }
+        .action-badge.ab-red    { background: rgba(239,68,68,0.12);  color: #f87171; border: 1px solid #ef4444; }
+
+        .directive-list {
+            list-style: none;
+            margin: 0 0 8px;
+            padding: 0;
+        }
+        .directive-list li {
+            font-size: 0.83rem;
+            color: var(--text2);
+            padding: 4px 0 4px 14px;
+            position: relative;
+            line-height: 1.5;
+        }
+        .directive-list li::before {
+            content: '›';
+            position: absolute;
+            left: 0;
+            font-weight: 700;
+        }
+        .directive-list.dl-gov li::before { color: #60a5fa; }
+        .directive-list.dl-pub li::before { color: #fbbf24; }
+
+        .vuln-bar-wrap { height: 3px; background: rgba(59,130,246,0.1); margin: 8px 0; overflow: hidden; border-radius: 4px; }
+        .vuln-bar-fill { height: 100%; transition: width 0.8s ease; border-radius: 4px; }
+        .vuln-text { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--text2); line-height: 1.5; }
+
+        /* ===== PATTERN LOG ===== */
+        .pattern-log-section {
+            background: #161b27;
+            border-left: 3px solid #3b82f6;
+            border-top: 1px solid rgba(59,130,246,0.15);
+            border-radius: 14px;
+            padding: 24px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+        }
+        .pattern-log-section h3 {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.68rem;
+            color: #60a5fa;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(59,130,246,0.15);
+        }
+        .pattern-list { list-style: none; margin: 0; padding: 0; }
+        .pattern-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            padding: 12px 14px;
+            background: rgba(59,130,246,0.04);
+            border-top: 1px solid rgba(59,130,246,0.08);
+            border-radius: 8px;
+            margin-bottom: 4px;
+            transition: all 0.2s ease;
+        }
+        .pattern-list li:hover {
+            background: rgba(59,130,246,0.1);
+            transform: translateX(4px);
+        }
+        .pattern-list li:first-child { border-top: none; }
+        .p-num  { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; color: #475569; min-width: 24px; }
+        .p-name { font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; font-weight: 500; color: #60a5fa; display: block; margin-bottom: 3px; }
+        .p-desc { font-size: 0.83rem; color: var(--text2); line-height: 1.5; }
+
+        /* ===== FOOTER ===== */
+        footer { position: relative; z-index: 1; }
+        .footer {
+            border-top: 1px solid rgba(59,130,246,0.12);
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+        .footer-text {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.62rem;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            line-height: 1.6;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 900px) {
+            .metrics-grid { grid-template-columns: 1fr 1fr; }
+            .score-section { grid-template-columns: 1fr; }
+            .analysis-grid { grid-template-columns: 1fr; }
+            .dashboard { padding: 20px 16px 48px; }
+        }
+        @media (max-width: 600px) {
+            .header-title { font-size: 1.4rem; }
+            .search-row { flex-direction: column; border-radius: 14px; }
+            #locationInput { border-radius: 14px 14px 0 0; }
+            #searchBtn { width: 100%; border-radius: 0 0 14px 14px; }
+            .topnav-title { display: none; }
+            .score-number { font-size: 3.5rem; }
+        }
+        
+        .metric-card.mc-weather::after {
+            background: linear-gradient(90deg, #06b6d4, #22d3ee);
+        }
+
+        /* ===== VISUALIZE BUTTON (injected feature) ===== */
+        #visualizeBtn {
+            padding: 14px 24px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+            color: #ffffff;
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.2s, box-shadow 0.2s, transform 0.2s;
+            margin-left: 12px;
+            display: none;
+        }
+        #visualizeBtn:hover {
+            background: linear-gradient(135deg, #a78bfa, #7c3aed);
+            box-shadow: 0 0 24px rgba(139,92,246,0.45);
+            transform: translateY(-2px);
+        }
+        #visualizeBtn:active {
+            background: linear-gradient(135deg, #7c3aed, #5b21b6);
+            transform: translateY(0);
+        }
+
+        /* ===== LEAFLET MAP CONTAINER ===== */
+        #cvi-map-wrapper {
+            display: none;
+            margin-top: 24px;
+            animation: fadeIn 0.4s ease;
+        }
+        #cvi-map-wrapper .map-section-header {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.68rem;
+            color: #a78bfa;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(139,92,246,0.2);
+        }
+        #cvi-leaflet-map {
+            width: 100%;
+            height: 400px;
+            border-radius: 14px;
+            border: 1px solid rgba(139,92,246,0.25);
+            box-shadow: 0 4px 24px rgba(139,92,246,0.12);
+            z-index: 1;
+        }
+        #cvi-map-no-coords {
+            display: none;
+            background: rgba(139,92,246,0.08);
+            border: 1px solid rgba(139,92,246,0.25);
+            border-left: 3px solid #8b5cf6;
+            padding: 18px 22px;
+            border-radius: 10px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            color: #c4b5fd;
+            letter-spacing: 0.04em;
+        }
+
+        /* ===== MAP COLOR LEGEND ===== */
+        #cvi-map-legend {
+            display: none;
+            margin-top: 12px;
+            padding: 12px 18px;
+            background: #161b27;
+            border: 1px solid rgba(139,92,246,0.15);
+            border-radius: 10px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--text2);
+            letter-spacing: 0.06em;
+        }
+        #cvi-map-legend .legend-items {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+        #cvi-map-legend .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        #cvi-map-legend .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        #cvi-map-legend .legend-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.62rem;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        /* ===== PAGE NAVBAR ===== */
+        .page-navbar {
+            width: 100%;
+            background: linear-gradient(90deg, #080d1a 0%, #0b1425 50%, #080d1a 100%);
+            border-bottom: 1px solid rgba(56,189,248,0.12);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 0 20px;
+            height: 48px;
+            position: sticky;
+            top: 60px;
+            z-index: 99;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .page-navbar::-webkit-scrollbar { display: none; }
+        .nav-btn {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: rgba(148,163,184,0.7);
+            background: transparent;
+            border: 1px solid transparent;
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .nav-btn:hover {
+            color: #38bdf8;
+            background: rgba(56,189,248,0.07);
+            border-color: rgba(56,189,248,0.2);
+        }
+        .nav-btn.active {
+            color: #38bdf8;
+            background: rgba(56,189,248,0.1);
+            border-color: rgba(56,189,248,0.35);
+            box-shadow: 0 0 14px rgba(56,189,248,0.18), inset 0 0 8px rgba(56,189,248,0.06);
+        }
+        .nav-btn .nav-icon { font-size: 0.9rem; }
+        .page-section { display: none; animation: fadeIn 0.3s ease; }
+        .page-section.active { display: block; }
+        .page-intro-bar {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.68rem;
+            color: rgba(56,189,248,0.6);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            padding: 10px 0 18px;
+            border-bottom: 1px solid rgba(56,189,248,0.1);
+            margin-bottom: 20px;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <!-- SCROLLING BACKGROUND TICKER -->
+    <div class="bg-ticker-wrap">
+        <div class="bg-ticker-track">
+            <span>COASTAL VULNERABILITY INDEX</span>
+            <span>SEA LEVEL RISE MONITORING</span>
+            <span>HASKELL PATTERN ENGINE</span>
+            <span>IPCC AR6 PROJECTIONS</span>
+            <span>STORM SURGE ANALYSIS</span>
+            <span>GEOSPATIAL RISK MAPPING</span>
+            <span>INCOIS DATA FEED</span>
+            <span>SRTM ELEVATION MODEL</span>
+            <span>CYCLONE RISK ASSESSMENT</span>
+            <span>GLOBAL COASTAL CITIES</span>
+            <span>CLIMATE THREAT DETECTION</span>
+            <span>CVI // SYS v2.0</span>
+            <span>COASTAL VULNERABILITY INDEX</span>
+            <span>SEA LEVEL RISE MONITORING</span>
+            <span>HASKELL PATTERN ENGINE</span>
+            <span>IPCC AR6 PROJECTIONS</span>
+            <span>STORM SURGE ANALYSIS</span>
+            <span>GEOSPATIAL RISK MAPPING</span>
+            <span>GLOBAL DATA FEED</span>
+            <span>SRTM ELEVATION MODEL</span>
+            <span>CYCLONE RISK ASSESSMENT</span>
+            <span>GLOBAL COASTAL CITIES</span>
+            <span>CLIMATE THREAT DETECTION</span>
+            <span>CVI // SYS v2.0</span>
+        </div>
+    </div>
+
+    <!-- ===== TOPBAR ===== -->
+    <nav class="topbar">
+      <div class="topbar-glow-line"></div>
+
+      <div class="topbar-left">
+        <div class="topbar-logo-block">
+          <div class="topbar-logo">CVI</div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="topbar-system-title">Coastal Climate Vulnerability Index</div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-status-pill">
+          <div class="status-dot"></div>
+          <span class="status-text">LIVE</span>
+        </div>
+        <div class="topbar-clock-block">
+          <div class="clock-time" id="clockDisplay">--:--:--</div>
+          <div class="clock-sub">IST</div>
+        </div>
+      </div>
+
+      <div class="topbar-bottom-line"></div>
+    </nav>
+
+
+    <!-- ===== PAGE NAVBAR ===== -->
+    <nav class="page-navbar" id="pageNavbar">
+        <button class="nav-btn active" id="nav-home"        onclick="showPage('home')">        <span class="nav-icon">&#127968;</span> Home</button>
+        <button class="nav-btn"        id="nav-location"    onclick="showPage('location')">    <span class="nav-icon">&#128205;</span> Location Profile</button>
+        <button class="nav-btn"        id="nav-livedata"    onclick="showPage('livedata')">    <span class="nav-icon">&#127780;&#65039;</span> Live Data</button>
+        <button class="nav-btn"        id="nav-coastalrisk" onclick="showPage('coastalrisk')"><span class="nav-icon">&#127754;</span> Coastal Risk</button>
+        <button class="nav-btn"        id="nav-ndgain"      onclick="showPage('ndgain')">      <span class="nav-icon">&#127758;</span> ND-GAIN &amp; Adaptation</button>
+        <button class="nav-btn"        id="nav-riskassess"  onclick="showPage('riskassess')">  <span class="nav-icon">&#9888;&#65039;</span> Risk Assessment</button>
+    </nav>
+
+    <!-- ===== MAIN DASHBOARD ===== -->
+    <main class="dashboard">
+
+        <!-- PAGE: HOME -->
+        <div class="page-section active" id="page-home">
+        <!-- HEADER -->
+        <header class="header-section">
+            <div class="header-eyebrow" id="headerEyebrow">Global Coastal Risk Assessment System</div>
+            <h1 class="header-title">Climate Vulnerability Index</h1>
+            <div class="header-subtitle">Real-time global analysis &amp; Haskell pattern-matching engine · ND-GAIN integrated</div>
+        </header>
+
+        <!-- SEARCH -->
+        <section class="search-section">
+            <div class="search-row">
+                <input type="text" id="locationInput" placeholder="Enter any coastal city globally (e.g. Miami, Jakarta, Lagos, Mumbai)…">
+                <button id="searchBtn">Analyze →</button>
+            </div>
+            <div class="suggestion-chips">
+                <span class="chip" onclick="fillChip('Cape Town')">Cape Town</span>
+                <span class="chip" onclick="fillChip('Jakarta')">Jakarta</span>
+                <span class="chip" onclick="fillChip('Miami')">Miami</span>
+                <span class="chip" onclick="fillChip('Lagos')">Lagos</span>
+                <span class="chip" onclick="fillChip('Rotterdam')">Rotterdam</span>
+                <span class="chip" onclick="fillChip('Bangkok')">Bangkok</span>
+                <span class="chip" onclick="fillChip('Sydney')">Sydney</span>
+                <span class="chip" onclick="fillChip('New York')">New York</span>
+                <span class="chip" onclick="fillChip('Mumbai')">Mumbai</span>
+                <span class="chip" onclick="fillChip('Chennai')">Chennai</span>
+            </div>
+        </section>
+
+        <!-- ERROR / LOADER -->
+        <div class="loader" id="loader">▸ FETCHING GEOGRAPHIC DATA &amp; RUNNING HASKELL ENGINE…</div>
+        <div class="error-msg" id="errorMsg"></div>
+        </div><!-- /page-home -->
+
+        <!-- RESULTS -->
+        <div id="resultsDash" style="display:none">
+
+        <!-- PAGE: LOCATION PROFILE -->
+        <div class="page-section" id="page-location">
+        <div class="page-intro-bar">&#128205; Location Profile &#8212; Static geographic &amp; demographic data</div>
+            <!-- METRIC CARDS -->
+            <div class="metrics-grid">
+                <div class="metric-card mc-lime">
+                    <div class="metric-title">Location</div>
+                    <div class="metric-value" style="font-size:1.2rem; padding-top:6px;" id="resLocation">--</div>
+                    <div class="metric-sub" id="resState">--</div>
+                    <div class="metric-bar-wrap"><div class="metric-bar-fill" id="barLocation" style="background:var(--lime); width:100%;"></div></div>
+                    <div class="metric-source">SOURCE: GEO API</div>
+                </div>
+                <div class="metric-card mc-teal">
+                    <div class="metric-title">True Elevation</div>
+                    <div class="metric-value"><span id="resElev">--</span> m</div>
+                    <div class="metric-sub">Above mean sea level</div>
+                    <div class="metric-bar-wrap"><div class="metric-bar-fill" id="barElev" style="background:var(--teal);"></div></div>
+                    <div class="metric-source">SOURCE: SRTM DEM</div>
+                </div>
+                <div class="metric-card mc-amber">
+                    <div class="metric-title">Est. Population</div>
+                    <div class="metric-value"><span id="resPop">--</span></div>
+                    <div class="metric-sub">District-level estimate</div>
+                    <div class="metric-bar-wrap"><div class="metric-bar-fill" id="barPop" style="background:var(--amber);"></div></div>
+                    <div class="metric-source">SOURCE: CENSUS EST. 2024</div>
+                </div>
+                <div class="metric-card mc-orange">
+                    <div class="metric-title">SLR Projection</div>
+                    <div class="metric-value"><span id="resSlr">--</span> mm/yr</div>
+                    <div class="metric-sub">Sea level rise rate</div>
+                    <div class="metric-bar-wrap"><div class="metric-bar-fill" id="barSlr" style="background:var(--orange);"></div></div>
+                    <div class="metric-source">SOURCE: INCOIS / IPCC AR6</div>
+                </div>
+            </div>
+
+        </div><!-- /page-location -->
+
+        <!-- PAGE: LIVE DATA -->
+        <div class="page-section" id="page-livedata">
+        <div class="page-intro-bar">&#127780;&#65039; Live Data &#8212; Real-time atmospheric &amp; marine readings &#183; Open-Meteo</div>
+            <div class="metrics-grid" id="weatherRow" style="display:grid; margin-top:0;">
+                <div class="metric-card mc-weather">
+                    <div class="metric-title">Temperature</div>
+                    <div class="metric-value"><span id="resTemp">--</span></div>
+                    <div class="metric-sub">Surface air temperature</div>
+                    <div class="metric-bar-wrap"><div class="metric-bar-fill" style="background:#06b6d4; width:60%;"></div></div>
+                    <div class="metric-source">SOURCE: OPEN-METEO · LIVE</div>
+                </div>
+                <div class="metric-card mc-weather">
+                    <div class="metric-title">Wind Speed</div>
+                    <div class="metric-value"><span id="resWind">--</span></div>
+                    <div class="metric-sub">10m above surface</div>
+                    <div class="metric-bar-wrap"><div class="metric-bar-fill" style="background:#06b6d4; width:40%;"></div></div>
+                    <div class="metric-source">SOURCE: OPEN-METEO · LIVE</div>
+                </div>
+                <div class="metric-card mc-weather">
+                    <div class="metric-title">Rainfall</div>
+                    <div class="metric-value"><span id="resRain">--</span></div>
+                    <div class="metric-sub">Precipitation last hour</div>
+                    <div class="metric-bar-wrap"><div class="metric-bar-fill" style="background:#06b6d4; width:20%;"></div></div>
+                    <div class="metric-source">SOURCE: OPEN-METEO · LIVE</div>
+                </div>
+                <div class="metric-card mc-weather">
+                    <div class="metric-title">Wave Height</div>
+                    <div class="metric-value"><span id="resWave">--</span></div>
+                    <div class="metric-sub">Coastal sea wave height</div>
+                    <div class="metric-bar-wrap"><div class="metric-bar-fill" style="background:#06b6d4; width:50%;"></div></div>
+                    <div class="metric-source">SOURCE: OPEN-METEO · LIVE</div>
+                </div>
+            </div>
+
+        </div><!-- /page-livedata -->
+
+        <!-- PAGE: COASTAL RISK -->
+        <div class="page-section" id="page-coastalrisk">
+        <div class="page-intro-bar">&#127754; Coastal Risk &#8212; Geomorphology, shoreline dynamics &amp; composite CVI score</div>
+            <div class="metrics-grid" id="geoRow" style="display:grid; margin-top:0;">
+                <div class="metric-card mc-geo">
+                    <div class="metric-title">Geomorphology</div>
+                    <div class="metric-value" style="font-size:1rem; padding-top:4px;">
+                        <span id="resGeoType">--</span>
+                    </div>
+                    <div id="resGeoBadge" class="geo-badge geo-sandy" style="margin-bottom:8px;">--</div>
+                    <div class="metric-bar-wrap">
+                        <div class="metric-bar-fill" id="barGeo" style="background:#8b5cf6;"></div>
+                    </div>
+                    <div class="metric-source">SOURCE: COASTAL SURVEY INDIA</div>
+                </div>
+                <div class="metric-card mc-geo">
+                    <div class="metric-title">Shoreline Change</div>
+                    <div class="metric-value">
+                        <span id="resShoreline">--</span>
+                        <span style="font-size:1rem;"> m/yr</span>
+                    </div>
+                    <div class="metric-sub" id="resShorelineLabel">Erosion / Accretion rate</div>
+                    <div class="metric-bar-wrap">
+                        <div class="metric-bar-fill" id="barShoreline" style="background:#8b5cf6;"></div>
+                    </div>
+                    <div class="metric-source">SOURCE: INCOIS SHORELINE</div>
+                </div>
+                <div class="metric-card mc-geo">
+                    <div class="metric-title">Tidal Range</div>
+                    <div class="metric-value">
+                        <span id="resTidal">--</span>
+                        <span style="font-size:1rem;"> m</span>
+                    </div>
+                    <div class="metric-sub">Mean tidal amplitude</div>
+                    <div class="metric-bar-wrap">
+                        <div class="metric-bar-fill" id="barTidal" style="background:#8b5cf6;"></div>
+                    </div>
+                    <div class="metric-source">SOURCE: INCOIS TIDAL DATA</div>
+                </div>
+                <div class="metric-card mc-geo">
+                    <div class="metric-title">Social Vulnerability</div>
+                    <div class="metric-value">
+                        <span id="resSocialVuln">--</span>
+                    </div>
+                    <div class="metric-sub">Composite social risk index</div>
+                    <div class="metric-bar-wrap">
+                        <div class="metric-bar-fill" id="barSocialVuln" style="background:#8b5cf6;"></div>
+                    </div>
+                    <div class="metric-source">SOURCE: CENSUS 2024</div>
+                </div>
+            </div>
+
+            <!-- SCORE SECTION -->
+            <div class="score-section">
+                <div class="score-left" id="scoreLeft" data-risk="Low">
+                    <div class="score-label">Final Composite Score</div>
+                    <div class="score-number" id="resFinalScore">0.0000</div>
+                    <div class="risk-badge rb-Low" id="resCatBadge">Loading</div>
+                </div>
+                <div class="score-right">
+                    <div class="score-detail-grid">
+                        <div class="score-detail-cell">
+                            <div class="sdl">Base Vulnerability Index</div>
+                            <div class="sdv" id="resBaseScore">0.0000</div>
+                        </div>
+                        <div class="score-detail-cell">
+                            <div class="sdl">Pattern Matching Penalty</div>
+                            <div class="sdv sdv-penalty" id="resPenalty">+0.0000</div>
+                        </div>
+                    </div>
+                    <div class="risk-classification" id="riskClassification">— Risk classification will appear after analysis.</div>
+                </div>
+            </div>
+
+            <!-- GRADIENT BAR -->
+            <div class="gradient-bar-section">
+                <div class="gradient-bar-label">Risk Spectrum</div>
+                <div class="gradient-bar-track">
+                    <div class="gradient-bar-marker" id="gradientMarker" style="left:0%;"></div>
+                </div>
+                <div class="gradient-bar-ticks">
+                    <span>0.0 LOW</span>
+                    <span>0.3 MODERATE</span>
+                    <span>0.5 HIGH</span>
+                    <span>0.7 EXTREME</span>
+                    <span>1.0</span>
+                </div>
+            </div>
+
+        </div><!-- /page-coastalrisk -->
+
+        <!-- PAGE: ND-GAIN -->
+        <div class="page-section" id="page-ndgain">
+        <div class="page-intro-bar">&#127758; ND-GAIN &amp; Adaptation &#8212; Notre Dame Global Adaptation Initiative &#183; 2023</div>
+            <!-- ND-GAIN SECTION -->
+            <div class="ndgain-section" id="ndgainSection">
+
+              <div class="ndgain-header">
+                <div class="ndgain-title" id="ndgainSectionTitle">ND-GAIN ADAPTATION INDEX — COMPUTATIONAL INPUT TO CVI</div>
+                <div class="ndgain-source" id="ndgainSectionSource">
+                  SOURCE: NOTRE DAME GLOBAL ADAPTATION INITIATIVE · 2023 DATA · 187 COUNTRIES
+                  · USED AS TARGET DATASET TO COMPUTE ADAPTATION PENALTY IN CVI SCORE
+                </div>
+              </div>
+
+              <!-- HOW ND-GAIN AFFECTS CVI SCORE -->
+              <div class="ndgain-computation-panel">
+                <div class="ncp-title">HOW ND-GAIN DRIVES YOUR CVI SCORE</div>
+                <div class="ncp-formula">
+                  <div class="ncp-step">
+                    <div class="ncp-step-label">BASE CVI SCORE</div>
+                    <div class="ncp-step-val base" id="baseCVIDisplay">—</div>
+                    <div class="ncp-step-sub">From elevation, shoreline, tidal, weather data</div>
+                  </div>
+                  <div class="ncp-op">+</div>
+                  <div class="ncp-step">
+                    <div class="ncp-step-label">ND-GAIN PENALTY</div>
+                    <div class="ncp-step-val penalty" id="ndgainPenaltyDisplay">—</div>
+                    <div class="ncp-step-sub" id="ndgainPenaltySub">Loading country data…</div>
+                  </div>
+                  <div class="ncp-op">=</div>
+                  <div class="ncp-step">
+                    <div class="ncp-step-label">FINAL ADJUSTED CVI</div>
+                    <div class="ncp-step-val final" id="finalCVIDisplay">—</div>
+                    <div class="ncp-step-sub">ND-GAIN adjusted score · used for classification</div>
+                  </div>
+                </div>
+                <div class="ncp-rule-box">
+                  <div class="ncp-rule-title">HASKELL PATTERN MATCHING RULE APPLIED</div>
+                  <div class="ncp-rule-code" id="ndgainRuleCode">Awaiting analysis…</div>
+                </div>
+              </div>
+
+              <!-- 4 ND-GAIN metric cards -->
+              <div class="ndgain-cards">
+                <div class="ndgain-card">
+                  <div class="ndc-label">ND-GAIN SCORE</div>
+                  <div class="ndc-value" style="color:#38bdf8" id="ndcScore">—</div>
+                  <div class="ndc-sub">out of 100</div>
+                  <div class="ndc-bar"><div class="ndc-fill" id="ndcScoreBar" style="background:#38bdf8"></div></div>
+                  <div class="ndc-source" id="ndcScoreSource">— · 2023</div>
+                </div>
+                <div class="ndgain-card">
+                  <div class="ndc-label">VULNERABILITY</div>
+                  <div class="ndc-value" style="color:#f97316" id="ndcVuln">—</div>
+                  <div class="ndc-sub" id="ndcVulnSub">↓ Higher = more exposed</div>
+                  <div class="ndc-bar"><div class="ndc-fill" id="ndcVulnBar" style="background:#f97316"></div></div>
+                  <div class="ndc-source">LOWER IS SAFER · INPUT TO PENALTY CALC</div>
+                </div>
+                <div class="ndgain-card">
+                  <div class="ndc-label">READINESS</div>
+                  <div class="ndc-value" style="color:#4ade80" id="ndcReady">—</div>
+                  <div class="ndc-sub" id="ndcReadySub">↑ Higher = better adapted</div>
+                  <div class="ndc-bar"><div class="ndc-fill" id="ndcReadyBar" style="background:#4ade80"></div></div>
+                  <div class="ndc-source">HIGHER IS BETTER · INPUT TO PENALTY CALC</div>
+                </div>
+                <div class="ndgain-card">
+                  <div class="ndc-label">GLOBAL RANK</div>
+                  <div class="ndc-value" style="color:#f59e0b" id="ndcRank">—</div>
+                  <div class="ndc-sub">out of 187 countries</div>
+                  <div class="ndc-bar"><div class="ndc-fill" id="ndcRankBar" style="background:#f59e0b"></div></div>
+                  <div class="ndc-source">LOWER RANK = MORE VULNERABLE</div>
+                </div>
+              </div>
+
+              <!-- Adaptation Gap Panel -->
+              <div class="ndgain-gap-panel">
+                <div class="gap-title">ADAPTATION GAP ANALYSIS</div>
+                <div class="gap-row">
+                  <span class="gap-label">VULNERABILITY</span>
+                  <div class="gap-track"><div class="gap-fill vuln-fill" style="width:48.46%"></div></div>
+                  <span class="gap-val" style="color:#f97316">0.4846</span>
+                </div>
+                <div class="gap-row">
+                  <span class="gap-label">READINESS</span>
+                  <div class="gap-track"><div class="gap-fill ready-fill" style="width:39.37%"></div></div>
+                  <span class="gap-val" style="color:#4ade80">0.3937</span>
+                </div>
+                <div class="gap-interpretation">Awaiting analysis…</div>
+
+                <div class="gap-trend-title" style="margin-top:16px">REGIONAL COMPARISON (2023)</div>
+                <div class="region-compare">
+                  <!-- Dynamically populated by updateNDGainPanel() -->
+                </div>
+              </div>
+
+            </div><!-- /ndgain-section -->
+
+        </div><!-- /page-ndgain -->
+
+        <!-- PAGE: RISK ASSESSMENT -->
+        <div class="page-section" id="page-riskassess">
+        <div class="page-intro-bar">&#9888;&#65039; Risk Assessment &#8212; Pattern engine output &amp; advisory directives</div>
+            <!-- ANALYSIS GRID -->
+            <div class="analysis-grid">
+                <div class="radar-panel">
+                    <div class="panel-heading">Risk Factor Radar</div>
+                    <div class="radar-chart-wrap">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+                <div class="risk-panel">
+                    <div class="panel-heading">Risk Assessment</div>
+                    <div class="risk-section-title">Assessment</div>
+                    <div class="risk-assessment-text" id="riskAssessmentText">—</div>
+                    <div class="risk-section-title">Action Timeline</div>
+                    <div id="actionBadge" class="action-badge ab-lime">—</div>
+                    <div class="risk-section-title">Government Directives</div>
+                    <ul class="directive-list dl-gov" id="govDirectives"></ul>
+                    <div class="risk-section-title">Public Advisory</div>
+                    <ul class="directive-list dl-pub" id="pubAdvisory"></ul>
+                    <div class="risk-section-title">Vulnerability Percentile</div>
+                    <div class="vuln-bar-wrap"><div class="vuln-bar-fill" id="vulnBarFill"></div></div>
+                    <div class="vuln-text" id="vulnText">—</div>
+                </div>
+            </div>
+
+            <!-- PATTERN LOG -->
+            <div class="pattern-log-section">
+                <h3>Triggered Risk Patterns</h3>
+                <ul class="pattern-list" id="patternList"></ul>
+            </div>
+
+        </div><!-- /page-riskassess -->
+        </div><!-- /resultsDash -->
+    </main>
+
+    <!-- FOOTER -->
+    <footer>
+        <div class="footer">
+            <div class="footer-text">CVI SYSTEM v2.0 · BACKEND: HASKELL/RENDER · FRONTEND: VERCEL</div>
+            <div class="footer-text">DATA: SRTM · INCOIS · IPCC AR6 · CENSUS 2024</div>
+        </div>
+    </footer>
+
+    <script>
+        /* ===== LIVE CLOCK (IST) — topbar #clockDisplay ===== */
+        function updateClock() {
+            const now = new Date();
+            const ist = new Date(now.getTime() + (5.5 * 60 * 60 * 1000));
+            const h = String(ist.getUTCHours()).padStart(2,'0');
+            const m = String(ist.getUTCMinutes()).padStart(2,'0');
+            const s = String(ist.getUTCSeconds()).padStart(2,'0');
+            const el = document.getElementById('clockDisplay');
+            if(el) el.textContent = h + ':' + m + ':' + s;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        /* ===== ND-GAIN PANEL — FULL DYNAMIC RENDER ===== */
+        function updateNDGainPanel(baseCVI, ndgain, finalCVIFromAPI) {
+            if (!ndgain) return;
+
+            const penalty    = parseFloat(ndgain.adaptation_penalty) || 0.07;
+            const vuln       = parseFloat(ndgain.vulnerability);
+            const readiness  = parseFloat(ndgain.readiness);
+            const gap        = parseFloat(ndgain.adaptation_gap);
+            const score      = parseFloat(ndgain.score);
+            const rank       = parseInt(ndgain.global_rank);
+            const country    = ndgain.country_name || '—';
+            const rule       = ndgain.penalty_rule || '';
+            const finalCVI   = finalCVIFromAPI != null ? finalCVIFromAPI : Math.min(1.0, baseCVI + penalty);
+
+            // Section header
+            const secTitle = document.getElementById('ndgainSectionTitle');
+            if (secTitle) secTitle.textContent = `${country.toUpperCase()} ND-GAIN ADAPTATION INDEX — COMPUTATIONAL INPUT TO CVI`;
+
+            // Computation panel
+            const baseEl = document.getElementById('baseCVIDisplay');
+            const penEl  = document.getElementById('ndgainPenaltyDisplay');
+            const finEl  = document.getElementById('finalCVIDisplay');
+            const subEl  = document.getElementById('ndgainPenaltySub');
+            const ruleEl = document.getElementById('ndgainRuleCode');
+
+            if (baseEl) baseEl.textContent = isNaN(baseCVI) ? '—' : baseCVI.toFixed(4);
+            if (penEl)  penEl.textContent  = (penalty >= 0 ? '+' : '') + penalty.toFixed(4);
+            if (finEl)  finEl.textContent  = finalCVI.toFixed(4);
+            if (subEl)  subEl.innerHTML    = `Gap = ${vuln.toFixed(4)} − ${readiness.toFixed(4)} = ${gap.toFixed(4)}<br>Pattern: ${rule}`;
+            if (ruleEl) ruleEl.textContent = `ndGainPenalty ${vuln} ${readiness}\n  | ${rule}\n  where gap = vulnerability − readiness\n        -- gap = ${gap.toFixed(4)} → rule matched → penalty = ${penalty >= 0 ? '+' : ''}${penalty.toFixed(2)}`;
+
+            // 4 metric cards
+            const ndcScore = document.getElementById('ndcScore');
+            const ndcScoreBar = document.getElementById('ndcScoreBar');
+            const ndcScoreSource = document.getElementById('ndcScoreSource');
+            if (ndcScore) ndcScore.textContent = score.toFixed(2);
+            if (ndcScoreBar) ndcScoreBar.style.width = score + '%';
+            if (ndcScoreSource) ndcScoreSource.textContent = `${country.toUpperCase()} · 2023`;
+
+            const ndcVuln = document.getElementById('ndcVuln');
+            const ndcVulnBar = document.getElementById('ndcVulnBar');
+            if (ndcVuln) ndcVuln.textContent = vuln.toFixed(4);
+            if (ndcVulnBar) ndcVulnBar.style.width = (vuln * 100) + '%';
+
+            const ndcReady = document.getElementById('ndcReady');
+            const ndcReadyBar = document.getElementById('ndcReadyBar');
+            if (ndcReady) ndcReady.textContent = readiness.toFixed(4);
+            if (ndcReadyBar) ndcReadyBar.style.width = (readiness * 100) + '%';
+
+            const ndcRank = document.getElementById('ndcRank');
+            const ndcRankBar = document.getElementById('ndcRankBar');
+            if (ndcRank) ndcRank.textContent = rank;
+            if (ndcRankBar) ndcRankBar.style.width = ((rank / 187) * 100) + '%';
+
+            // Adaptation gap bars
+            const vfill = document.querySelector('.gap-fill.vuln-fill');
+            const rfill = document.querySelector('.gap-fill.ready-fill');
+            const vval  = document.querySelector('.gap-row:nth-child(2) .gap-val');
+            const rval  = document.querySelector('.gap-row:nth-child(3) .gap-val');
+            if (vfill) vfill.style.width = (vuln * 100) + '%';
+            if (rfill) rfill.style.width = (readiness * 100) + '%';
+            if (vval)  vval.textContent  = vuln.toFixed(4);
+            if (rval)  rval.textContent  = readiness.toFixed(4);
+
+            const interp = document.querySelector('.gap-interpretation');
+            if (interp) interp.textContent = ndgain.interpretation || '';
+
+            // Regional comparison — dynamic from API
+            const rc = document.querySelector('.region-compare');
+            if (rc && ndgain.regional_comparison && ndgain.regional_comparison.length) {
+                const maxScore = Math.max(...ndgain.regional_comparison.map(c => c.score));
+                rc.innerHTML = ndgain.regional_comparison.map(c => `
+                  <div class="rc-item ${c.highlight ? 'rc-highlight' : ''}">
+                    <span class="rc-country">${c.highlight ? '▶ ' : ''}${c.country}</span>
+                    <div class="rc-bar-wrap"><div class="rc-bar" style="width:${(c.score/maxScore*100).toFixed(1)}%;background:${c.highlight ? '#38bdf8' : '#475569'}"></div></div>
+                    <span class="rc-score">${c.score.toFixed(2)}</span>
+                    <span class="rc-rank">#${c.rank}</span>
+                  </div>`).join('');
+            }
+        }
+
+        /* ===== CHIP FILL ===== */
+        function fillChip(name) {
+            document.getElementById('locationInput').value = name;
+            document.getElementById('locationInput').classList.add('valid-input');
+        }
+
+        /* ===== LIVE INPUT VALIDATION (global — accept any city >= 3 chars) ===== */
+        const locationInput = document.getElementById('locationInput');
+        locationInput.addEventListener('input', function () {
+            const inp = document.getElementById('locationInput');
+            inp.classList.remove('valid-input', 'invalid-input');
+            if (this.value.trim().length >= 3) inp.classList.add('valid-input');
+        });
+
+        /* ===== DOM REFS ===== */
+        const searchBtn   = document.getElementById('searchBtn');
+        const loader      = document.getElementById('loader');
+        const resultsDash = document.getElementById('resultsDash');
+        const errorMsg    = document.getElementById('errorMsg');
+
+        locationInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') performAnalysis();
+        });
+        searchBtn.addEventListener('click', performAnalysis);
+
+        /* ===== PERFORM ANALYSIS ===== */
+        async function performAnalysis() {
+            const loc = locationInput.value.trim();
+            if (!loc || loc.length < 3) {
+                errorMsg.textContent = 'Please enter a coastal city name (at least 3 characters).';
+                errorMsg.style.display = 'block';
+                return;
+            }
+
+            errorMsg.style.display = 'none';
+            resultsDash.style.display = 'none';
+            loader.style.display = 'block';
+
+            const API_BASE_URL = 'https://cvi-backend.onrender.com';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/analyze`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ location: loc })
+                });
+
+                const data = await response.json();
+                loader.style.display = 'none';
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Something went wrong');
+                }
+
+                renderResults(data);
+
+            } catch (error) {
+                loader.style.display = 'none';
+                errorMsg.textContent = error.message;
+                errorMsg.style.display = 'block';
+            }
+        }
+
+        /* ===== RADAR CHART INSTANCE ===== */
+        let radarChartInstance = null;
+
+        /* ===== RISK DATA TABLES ===== */
+        const RISK_DATA = {
+            Low: {
+                assessment: "Natural buffers provide adequate protection under current SLR projections.",
+                actionText: "✔ MONITOR ANNUALLY · POST-2060",
+                actionClass: "ab-lime",
+                govDirectives: [
+                    "Maintain coastal infrastructure and green buffers",
+                    "Conduct annual monitoring and CVI review",
+                    "Schedule 5-year CVI update cycle"
+                ],
+                pubAdvisory: [
+                    "No immediate protective action required",
+                    "Stay informed via IMD and NDMA portals",
+                    "Participate in community preparedness drills"
+                ],
+                classification: "Low-risk zone. Current natural and structural buffers offer sufficient protection under IPCC AR6 low-emission scenarios."
+            },
+            Moderate: {
+                assessment: "Moderate coastal exposure with gradual risk increase over next 50 years.",
+                actionText: "⚠ PLAN NOW · HORIZON 2055",
+                actionClass: "ab-amber",
+                govDirectives: [
+                    "Upgrade early-warning systems in coastal wards",
+                    "Commission 25-year long-term risk assessment",
+                    "Review and enforce coastal zone regulations"
+                ],
+                pubAdvisory: [
+                    "Subscribe to IMD and INCOIS coastal alerts",
+                    "Avoid construction activity in low-lying areas",
+                    "Know your nearest evacuation centre"
+                ],
+                classification: "Moderate-risk zone. Gradual increase in inundation probability expected beyond 2040 under RCP 4.5 scenarios."
+            },
+            High: {
+                assessment: "Serious flooding risk projected within 30 years. Storm surge exposure is elevated.",
+                actionText: "⚠ INTERVENE BY 2045",
+                actionClass: "ab-orange",
+                govDirectives: [
+                    "Upgrade drainage systems and coastal flood barriers",
+                    "Commission district-level flood risk mapping",
+                    "Test and publish evacuation routes urgently"
+                ],
+                pubAdvisory: [
+                    "Maintain an emergency kit and evacuation plan",
+                    "Subscribe to coastal weather alert services",
+                    "Avoid settling or investing within 500 m of coast"
+                ],
+                classification: "High-risk zone. Projected storm surge and SLR interaction poses serious threat within a 30-year horizon."
+            },
+            "Very High": {
+                assessment: "Critical coastal threat. Catastrophic inundation possible within 20 years.",
+                actionText: "✖ CRITICAL ACTION BY 2035",
+                actionClass: "ab-red",
+                govDirectives: [
+                    "Construct or reinforce sea walls immediately",
+                    "Initiate mandatory relocation planning for at-risk zones",
+                    "Freeze all new construction within 1 km of coastline"
+                ],
+                pubAdvisory: [
+                    "Be ready to evacuate within 24 hours on advisory",
+                    "Register household with local disaster authority",
+                    "Document and insure all coastal property now"
+                ],
+                classification: "Very High-risk zone. Catastrophic inundation scenarios are possible within 20 years under RCP 8.5 projections."
+            }
+        };
+
+        const DISTRICT_COORDS = {
+            "chennai": [13.0827, 80.2707],
+            "mumbai": [19.0760, 72.8777],
+            "kochi": [9.9312, 76.2673],
+            "visakhapatnam": [17.6868, 83.2185],
+            "puri": [19.8135, 85.8312],
+            "mangaluru": [12.9141, 74.8560],
+            "kakinada": [16.9891, 82.2475],
+            "bapatla": [15.9049, 80.4673],
+            "kolkata": [22.5726, 88.3639],
+            "surat": [21.1702, 72.8311],
+            "kanyakumari": [8.0883, 77.5385],
+            "thiruvananthapuram": [8.5241, 76.9366],
+            "kozhikode": [11.2588, 75.7804],
+            "alappuzha": [9.4981, 76.3388],
+            "kollam": [8.8932, 76.6141],
+            "puducherry": [11.9416, 79.8083],
+            "cuddalore": [11.7447, 79.7689],
+            "nagapattinam": [10.7672, 79.8449],
+            "nellore": [14.4426, 79.9865],
+            "ongole": [15.5057, 80.0499],
+            "bhubaneswar": [20.2961, 85.8245],
+            "paradip": [20.3167, 86.6083],
+            "balasore": [21.4934, 86.9330],
+            "kendrapara": [20.5022, 86.4220],
+            "udupi": [13.3409, 74.7421],
+            "raigad": [18.5158, 73.1298],
+            "ratnagiri": [16.9902, 73.3120],
+            "sindhudurg": [16.3497, 73.7031],
+            "goa": [15.2993, 74.1240],
+            "bharuch": [21.7051, 72.9959],
+            "navsari": [20.9467, 72.9520],
+            "digha": [21.6267, 87.5108],
+            "sundarbans": [21.9497, 89.1833],
+            "vizag": [17.6868, 83.2185],
+            "srikakulam": [18.2949, 83.8938],
+            "vizianagaram": [18.1066, 83.3956],
+            "guntur": [16.3067, 80.4365],
+            "krishna": [16.6107, 80.7214],
+            "east godavari": [17.3192, 81.7768],
+            "west godavari": [16.9174, 81.3318]
+        };
+
+        async function fetchLiveWeather(lat, lon) {
+            try {
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,wind_speed_10m,precipitation&timezone=Asia/Kolkata`;
+                const marineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&current=wave_height&timezone=Asia/Kolkata`;
+
+                const [wRes, mRes] = await Promise.all([fetch(weatherUrl), fetch(marineUrl)]);
+                const wData = await wRes.json();
+                const mData = await mRes.json();
+
+                const temp = wData.current?.temperature_2m ?? null;
+                const wind = wData.current?.wind_speed_10m ?? null;
+                const rain = wData.current?.precipitation ?? null;
+                const wave = mData.current?.wave_height ?? null;
+
+                return {
+                    temp: temp !== null ? temp.toFixed(1) : 'N/A',
+                    wind: wind !== null ? wind.toFixed(1) : 'N/A',
+                    rain: rain !== null ? rain.toFixed(1) : 'N/A',
+                    wave: wave !== null ? wave.toFixed(2) : 'N/A'
+                };
+            } catch (e) {
+                return { temp: 'N/A', wind: 'N/A', rain: 'N/A', wave: 'N/A' };
+            }
+        }
+
+        /* ===== RENDER RESULTS ===== */
+        function renderResults(data) {
+            const raw = data.raw_metrics;
+            const cvi = data.cvi_result;
+
+            document.getElementById('resLocation').textContent = raw.district;
+            document.getElementById('resState').textContent    = raw.state;
+
+            const districtKey = raw.district.toLowerCase();
+            const coords = DISTRICT_COORDS[districtKey] || DISTRICT_COORDS[locationInput.value.trim().toLowerCase()];
+            if (coords) {
+                fetchLiveWeather(coords[0], coords[1]).then(weather => {
+                    document.getElementById('resTemp').textContent = weather.temp + '°C';
+                    document.getElementById('resWind').textContent = weather.wind + ' km/h';
+                    document.getElementById('resRain').textContent = weather.rain + ' mm';
+                    document.getElementById('resWave').textContent = weather.wave !== 'N/A' ? weather.wave + ' m' : 'N/A';
+                    document.getElementById('weatherRow').style.display = 'grid';
+                });
+            }
+
+            const elevation = parseFloat(raw.elevation_m);
+
+            // New robust CVI fields
+            const geomorphology   = raw.geomorphology || 'N/A';
+            const shorelineChange = parseFloat(raw.shoreline_change_m_yr) || 0;
+            const tidalRange      = parseFloat(raw.tidal_range_m) || 0;
+            const socialVuln      = parseFloat(raw.social_vuln_index) || 0;
+
+            // Geomorphology card
+            document.getElementById('resGeoType').textContent = geomorphology;
+            const geoBadge = document.getElementById('resGeoBadge');
+            geoBadge.textContent = geomorphology;
+            geoBadge.className = 'geo-badge';
+            if (geomorphology === 'Sandy Beach') geoBadge.classList.add('geo-sandy');
+            else if (geomorphology === 'Rocky Cliff') geoBadge.classList.add('geo-rocky');
+            else if (geomorphology === 'Mangrove') geoBadge.classList.add('geo-mangrove');
+            else if (geomorphology === 'Mudflat') geoBadge.classList.add('geo-mudflat');
+            else if (geomorphology === 'Delta') geoBadge.classList.add('geo-delta');
+            const geoRiskMap = {'Sandy Beach':0.8,'Mudflat':0.9,'Delta':1.0,'Mangrove':0.5,'Rocky Cliff':0.3};
+            document.getElementById('barGeo').style.width = ((geoRiskMap[geomorphology] || 0.6) * 100) + '%';
+
+            // Shoreline change card
+            const shoreEl = document.getElementById('resShoreline');
+            shoreEl.textContent = shorelineChange.toFixed(1);
+            shoreEl.className = shorelineChange >= 0 ? 'shoreline-positive' : 'shoreline-negative';
+            document.getElementById('resShorelineLabel').textContent = shorelineChange >= 0 ? '▲ Accretion — coastline growing' : '▼ Erosion — coastline receding';
+            document.getElementById('barShoreline').style.width = Math.min(100, (Math.abs(shorelineChange) / 5) * 100) + '%';
+
+            // Tidal range card
+            document.getElementById('resTidal').textContent = tidalRange.toFixed(1);
+            document.getElementById('barTidal').style.width = Math.min(100, (tidalRange / 8) * 100) + '%';
+
+            // Social vulnerability card
+            document.getElementById('resSocialVuln').textContent = socialVuln.toFixed(2);
+            document.getElementById('barSocialVuln').style.width = (socialVuln * 100) + '%';
+
+            // Show the new row
+            document.getElementById('geoRow').style.display = 'grid';
+            document.getElementById('resElev').textContent = elevation.toFixed(1);
+
+            const approxPop = raw.pop_density_km2 * 800;
+
+            /* ===== SMART POPULATION FORMATTING (image fix) ===== */
+            const popDisplay = approxPop >= 1000000
+                ? (approxPop / 1000000).toFixed(2) + 'M'
+                : (approxPop / 1000).toFixed(1) + 'k';
+            document.getElementById('resPop').textContent = popDisplay;
+
+            const slr = parseFloat(raw.slr_mm_yr);
+            document.getElementById('resSlr').textContent = slr.toFixed(1);
+
+            const elevBar = Math.max(0, Math.min(100, ((30 - elevation) / 30) * 100));
+            document.getElementById('barElev').style.width = elevBar + '%';
+            const popBar = Math.min(100, (approxPop / 500000) * 100);
+            document.getElementById('barPop').style.width  = popBar + '%';
+            const slrBar = Math.min(100, (slr / 8) * 100);
+            document.getElementById('barSlr').style.width  = slrBar + '%';
+
+            const finalScore = parseFloat(cvi.final_cvi);
+            document.getElementById('resFinalScore').textContent = finalScore.toFixed(4);
+            document.getElementById('resBaseScore').textContent  = parseFloat(cvi.base_cvi).toFixed(4);
+            document.getElementById('resPenalty').textContent    = '+' + parseFloat(cvi.pattern_penalty).toFixed(4);
+
+            const badge    = document.getElementById('resCatBadge');
+            const cleanCat = cvi.category.replace(/[^a-zA-Z\s]/g, '').trim();
+            badge.textContent = cvi.category;
+            badge.className   = 'risk-badge';
+
+            let riskKey = 'Low';
+            if (cleanCat === 'Low')        riskKey = 'Low';
+            if (cleanCat === 'Moderate')   riskKey = 'Moderate';
+            if (cleanCat === 'High')       riskKey = 'High';
+            if (cleanCat.includes('Very')) riskKey = 'Very High';
+
+            const badgeClassMap = { Low: 'rb-Low', Moderate: 'rb-Moderate', High: 'rb-High', 'Very High': 'rb-VeryHigh' };
+            badge.classList.add(badgeClassMap[riskKey] || 'rb-Low');
+
+            const scoreLeft = document.getElementById('scoreLeft');
+            scoreLeft.setAttribute('data-risk', riskKey);
+            scoreLeft.style.borderLeftColor = riskKey === 'Low' ? '#22c55e' : riskKey === 'Moderate' ? '#f59e0b' : riskKey === 'High' ? '#f97316' : '#ef4444';
+
+            const rd = RISK_DATA[riskKey] || RISK_DATA['Low'];
+            document.getElementById('riskClassification').textContent  = rd.classification;
+            document.getElementById('riskAssessmentText').textContent  = rd.assessment;
+
+            const ab = document.getElementById('actionBadge');
+            ab.textContent = rd.actionText;
+            ab.className   = 'action-badge ' + rd.actionClass;
+
+            document.getElementById('govDirectives').innerHTML = rd.govDirectives.map(d => `<li>${d}</li>`).join('');
+            document.getElementById('pubAdvisory').innerHTML   = rd.pubAdvisory.map(d => `<li>${d}</li>`).join('');
+
+            const pct = Math.min(100, Math.max(0, finalScore * 100));
+            document.getElementById('gradientMarker').style.left = pct + '%';
+
+            const vulnPct = Math.round(finalScore * 100);
+            const dominantColor = riskKey === 'Low' ? '#22c55e' : riskKey === 'Moderate' ? '#f59e0b' : riskKey === 'High' ? '#f97316' : '#ef4444';
+            const vuln = document.getElementById('vulnBarFill');
+            vuln.style.width      = vulnPct + '%';
+            vuln.style.background = dominantColor;
+            const countryLabel = (data.ndgain && data.ndgain.country_name) ? data.ndgain.country_name : 'this region';
+            document.getElementById('vulnText').textContent =
+                `Score of ${finalScore.toFixed(4)} places ${countryLabel} among the ${vulnPct}% most vulnerable coastal areas globally.`;
+
+            const clamp = (v, mn, mx) => Math.max(mn, Math.min(mx, v));
+            const elevationRisk  = clamp(1 - elevation / 30, 0, 1);
+            const slrRisk        = clamp(slr / 8, 0, 1);
+            const populationRisk = clamp(approxPop / 500000, 0, 1);
+            const stormSurge     = clamp(elevationRisk * 0.8 + slrRisk * 0.2, 0, 1);
+            const cycloneRisk    = clamp(slrRisk * 0.6 + populationRisk * 0.4, 0, 1);
+
+            if (radarChartInstance) { radarChartInstance.destroy(); radarChartInstance = null; }
+
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            radarChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Elevation Risk', 'SLR Rate', ['Shoreline', 'Change'], 'Tidal Range', ['Social', 'Vulnerability'], 'Geomorphology'],
+                    datasets: [{
+                        data: [
+                            elevationRisk,
+                            slrRisk,
+                            Math.min(1, Math.abs(shorelineChange) / 5),
+                            Math.min(1, tidalRange / 8),
+                            socialVuln,
+                            geoRiskMap[geomorphology] || 0.6
+                        ],
+                        borderColor: 'rgba(59,130,246,0.9)',
+                        backgroundColor: 'rgba(59,130,246,0.1)',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#3b82f6',
+                        pointBorderColor: '#0f1117',
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        r: {
+                            min: 0, max: 1,
+                            backgroundColor: 'rgba(22,27,39,0.8)',
+                            angleLines: { color: 'rgba(59,130,246,0.15)' },
+                            grid: { color: 'rgba(59,130,246,0.1)' },
+                            ticks: {
+                                color: 'rgba(148,163,184,0.5)',
+                                backdropColor: 'transparent',
+                                font: { family: "'IBM Plex Mono', monospace", size: 9 },
+                                stepSize: 0.25
+                            },
+                            pointLabels: {
+                                color: 'rgba(226,232,240,0.8)',
+                                font: { family: "'IBM Plex Mono', monospace", size: 10 }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const list = document.getElementById('patternList');
+            list.innerHTML = '';
+
+            if (cvi.matched_patterns.length === 0 || cvi.matched_patterns[0] === 'None' || cvi.explanation === "No high-risk patterns detected.") {
+                list.innerHTML = '<li><span class="p-num">—</span><div><span class="p-name">SAFE</span><span class="p-desc">System detected no compounding high-risk physical or social patterns.</span></div></li>';
+            } else {
+                const explanations = cvi.explanation.split(' | ');
+                cvi.matched_patterns.forEach((pattern, index) => {
+                    const li = document.createElement('li');
+                    let eText = explanations[index] || '';
+                    if (eText.startsWith(pattern + ': ')) eText = eText.replace(pattern + ': ', '');
+                    const num = String(index + 1).padStart(2, '0');
+                    li.innerHTML = `
+                        <span class="p-num">${num}</span>
+                        <div>
+                            <span class="p-name">${pattern}</span>
+                            <span class="p-desc">${eText}</span>
+                        </div>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+
+            resultsDash.style.display = 'block';
+
+            /* Update ND-GAIN panel from top-level data.ndgain (set by Python) */
+            const ndgainPayload  = data.ndgain || cvi.ndgain || null;
+            const baseCVIVal     = parseFloat(cvi.base_cvi) + parseFloat(cvi.pattern_penalty);
+            const finalCVIVal    = parseFloat(cvi.final_cvi);
+            updateNDGainPanel(baseCVIVal, ndgainPayload, finalCVIVal);
+        }
+
+        /* ===== PAGE NAVIGATION ===== */
+        const _PAGE_IDS = ['home','location','livedata','coastalrisk','ndgain','riskassess'];
+
+        function showPage(pageId) {
+            _PAGE_IDS.forEach(function(id) {
+                var sec = document.getElementById('page-' + id);
+                var btn = document.getElementById('nav-' + id);
+                if (sec) sec.classList.toggle('active', id === pageId);
+                if (btn) btn.classList.toggle('active', id === pageId);
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /* After analysis: show resultsDash + nav to location page */
+        var _origRR = window.renderResults;
+        window.renderResults = function(data) {
+            if (typeof _origRR === 'function') _origRR(data);
+            var rd = document.getElementById('resultsDash');
+            if (rd) rd.style.display = 'block';
+            showPage('location');
+        };
+
+        /* Chip click navigates to home to show search */
+        var _origFillChip = window.fillChip;
+        window.fillChip = function(name) {
+            showPage('home');
+            if (typeof _origFillChip === 'function') _origFillChip(name);
+        };
+
+    </script>
+
+    <!-- ===== LEAFLET MAP VISUALIZATION FEATURE (additive — does not modify existing code) ===== -->
+    <script>
+    (function() {
+        'use strict';
+
+        /* --- State --- */
+        let _cviMapInstance = null;
+        let _lastSearchData = null;
+
+        /* --- Inject Visualize button next to search bar --- */
+        const _searchRow = document.querySelector('.search-row');
+        const _vizBtn = document.createElement('button');
+        _vizBtn.id = 'visualizeBtn';
+        _vizBtn.textContent = '🗺 Visualize';
+        _searchRow.parentNode.insertBefore(_vizBtn, _searchRow.nextSibling);
+        // Reposition: place button right after search-row, inside search-section
+        // Wrap search-row and button in a flex container so they sit side-by-side
+        const _searchSection = document.querySelector('.search-section');
+        const _vizRow = document.createElement('div');
+        _vizRow.style.cssText = 'display:flex;align-items:center;gap:0;margin-bottom:0;';
+        _searchSection.insertBefore(_vizRow, _searchRow);
+        _vizRow.appendChild(_searchRow);
+        _vizRow.appendChild(_vizBtn);
+
+        /* --- Inject map wrapper (after results-dashboard) --- */
+        const _resultsDash = document.getElementById('resultsDash');
+        const _mapWrapper = document.createElement('div');
+        _mapWrapper.id = 'cvi-map-wrapper';
+        _mapWrapper.innerHTML = `
+            <div class="map-section-header">🌍 Geospatial Vulnerability Map</div>
+            <div id="cvi-map-no-coords">⚠ Coordinates not available for this city. Map visualization cannot be displayed.</div>
+            <div id="cvi-leaflet-map"></div>
+            <div id="cvi-map-legend">
+                <div class="legend-items">
+                    <div class="legend-item">
+                        <span class="legend-dot" style="background:#22c55e;"></span>
+                        <span class="legend-label">Low (0–33)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-dot" style="background:#eab308;"></span>
+                        <span class="legend-label">Medium (34–66)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-dot" style="background:#ef4444;"></span>
+                        <span class="legend-label">High (67–100)</span>
+                    </div>
+                </div>
+            </div>
+        `;
+        _resultsDash.parentNode.insertBefore(_mapWrapper, _resultsDash.nextSibling);
+
+        /* --- Extended coordinates (merge with existing DISTRICT_COORDS) --- */
+        const CITY_COORDS_EXTRA = {
+            'miami': [25.7617, -80.1918],
+            'jakarta': [-6.2088, 106.8456],
+            'lagos': [6.5244, 3.3792],
+            'cape town': [-33.9249, 18.4241],
+            'rotterdam': [51.9225, 4.4792],
+            'bangkok': [13.7563, 100.5018],
+            'sydney': [-33.8688, 151.2093],
+            'new york': [40.7128, -74.0060],
+            'dhaka': [23.8103, 90.4125],
+            'shanghai': [31.2304, 121.4737],
+            'tokyo': [35.6762, 139.6503],
+            'london': [51.5074, -0.1278],
+            'singapore': [1.3521, 103.8198],
+            'hong kong': [22.3193, 114.1694],
+            'new orleans': [29.9511, -90.0715],
+            'venice': [45.4408, 12.3155],
+            'alexandria': [31.2001, 29.9187],
+            'rio de janeiro': [-22.9068, -43.1729],
+            'manila': [14.5995, 120.9842],
+            'ho chi minh city': [10.8231, 106.6297],
+            'durban': [-29.8587, 31.0218],
+            'osaka': [34.6937, 135.5023],
+            'vancouver': [49.2827, -123.1207],
+            'havana': [23.1136, -82.3666],
+            'guayaquil': [-2.1710, -79.9224],
+            'dar es salaam': [-6.7924, 39.2083],
+            'recife': [-8.0476, -34.8770],
+            'abidjan': [5.3600, -4.0083],
+            'mogadishu': [2.0469, 45.3182],
+            'karachi': [24.8607, 67.0011],
+            'maputo': [-25.9692, 32.5732],
+            'colombo': [6.9271, 79.8612]
+        };
+
+        function _getCityCoords(cityName, districtName) {
+            const key1 = cityName.toLowerCase().trim();
+            const key2 = (districtName || '').toLowerCase().trim();
+            return DISTRICT_COORDS[key1] || DISTRICT_COORDS[key2] || CITY_COORDS_EXTRA[key1] || CITY_COORDS_EXTRA[key2] || null;
+        }
+
+        function _getVulnColor(score100) {
+            if (score100 <= 33) return '#22c55e';
+            if (score100 <= 66) return '#eab308';
+            return '#ef4444';
+        }
+
+        function _getVulnLabel(score100) {
+            if (score100 <= 33) return 'Low';
+            if (score100 <= 66) return 'Medium';
+            return 'High';
+        }
+
+        /* --- Show / hide visualize button --- */
+        // Observe when results become visible
+        const _resultsDashEl = document.getElementById('resultsDash');
+        const _observer = new MutationObserver(function() {
+            if (_resultsDashEl.style.display === 'block') {
+                _vizBtn.style.display = 'inline-block';
+            } else {
+                _vizBtn.style.display = 'none';
+                _mapWrapper.style.display = 'none';
+            }
+        });
+        _observer.observe(_resultsDashEl, { attributes: true, attributeFilter: ['style'] });
+
+        /* --- Hook into renderResults to capture data --- */
+        const _origRenderResults = window.renderResults;
+        window.renderResults = function(data) {
+            _lastSearchData = data;
+            _origRenderResults(data);
+        };
+
+        /* --- Visualize button click handler --- */
+        _vizBtn.addEventListener('click', function() {
+            if (!_lastSearchData) return;
+
+            const data = _lastSearchData;
+            const raw = data.raw_metrics;
+            const cvi = data.cvi_result;
+            const ndgain = data.ndgain || cvi.ndgain || null;
+
+            const cityName = document.getElementById('locationInput').value.trim();
+            const districtName = raw.district || '';
+            const coords = _getCityCoords(cityName, districtName);
+
+            const mapDiv = document.getElementById('cvi-leaflet-map');
+            const noCoords = document.getElementById('cvi-map-no-coords');
+            const legendDiv = document.getElementById('cvi-map-legend');
+
+            // Destroy old map
+            if (_cviMapInstance) {
+                _cviMapInstance.remove();
+                _cviMapInstance = null;
+            }
+
+            _mapWrapper.style.display = 'block';
+
+            if (!coords) {
+                noCoords.style.display = 'block';
+                mapDiv.style.display = 'none';
+                legendDiv.style.display = 'none';
+                return;
+            }
+
+            noCoords.style.display = 'none';
+            mapDiv.style.display = 'block';
+            legendDiv.style.display = 'block';
+
+            // Calculate vulnerability score (0-100)
+            const finalScore = parseFloat(cvi.final_cvi);
+            const vulnScore100 = Math.round(Math.min(100, Math.max(0, finalScore * 100)));
+            const markerColor = _getVulnColor(vulnScore100);
+            const vulnLabel = _getVulnLabel(vulnScore100);
+
+            // ND-GAIN info
+            const ndgainScore = ndgain ? (parseFloat(ndgain.score) || 'N/A') : 'N/A';
+            const ndgainDisplay = typeof ndgainScore === 'number' ? ndgainScore.toFixed(2) : ndgainScore;
+
+            // Initialize Leaflet map
+            _cviMapInstance = L.map('cvi-leaflet-map', {
+                zoomControl: true,
+                scrollWheelZoom: true
+            }).setView(coords, 11);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19
+            }).addTo(_cviMapInstance);
+
+            // Circle marker
+            const circle = L.circleMarker(coords, {
+                radius: 18,
+                fillColor: markerColor,
+                color: markerColor,
+                weight: 2,
+                opacity: 0.9,
+                fillOpacity: 0.35
+            }).addTo(_cviMapInstance);
+
+            // Popup
+            circle.bindPopup(`
+                <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.7;min-width:180px;">
+                    <div style="font-weight:700;font-size:14px;color:#e2e8f0;margin-bottom:6px;">${districtName || cityName}</div>
+                    <div><span style="color:#94a3b8;">CVI Score:</span> <strong>${finalScore.toFixed(4)}</strong></div>
+                    <div><span style="color:#94a3b8;">ND-GAIN Index:</span> <strong>${ndgainDisplay}</strong></div>
+                    <div style="margin-top:6px;padding:3px 8px;border-radius:4px;display:inline-block;font-weight:600;font-size:11px;letter-spacing:0.08em;background:${markerColor}22;color:${markerColor};border:1px solid ${markerColor};">
+                        ${vulnLabel.toUpperCase()} VULNERABILITY
+                    </div>
+                </div>
+            `, { className: 'cvi-popup' }).openPopup();
+
+            // Smooth scroll to map
+            _mapWrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            // Invalidate size after animation
+            setTimeout(function() {
+                if (_cviMapInstance) _cviMapInstance.invalidateSize();
+            }, 400);
+        });
+    })();
+    </script>
+</body>
+
+</html>
